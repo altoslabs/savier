@@ -1,0 +1,27 @@
+---
+# Weekly pull requests that update the pinned actions (full commit SHAs) and the
+# pins of the checkers and stubs in .github/ci-constraints.txt.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Only the CI constraints file; Dependabot does not change pyproject.toml.
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      numpy-coupled-stubs:
+        patterns: ["numpy-typing-compat", "optype", "scipy-stubs"]
+      checkers-and-stubs:
+        patterns: ["*"]

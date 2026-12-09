@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+:root {
+  --ink: #1f2328; --muted: #59636e; --rule: #d1d9e0; --wash: #f6f8fa;
+  --pass: #1a7f37; --pass-bg: #dafbe1; --warn: #9a6700; --warn-bg: #fff8c5;
+  --fail: #cf222e; --fail-bg: #ffebe9; --not_available: #59636e; --not_available-bg: #eff2f5;
+  --not_computed: #6e40c9; --not_computed-bg: #f3effb;
+  --note: #0969da; --note-bg: #ddf4ff; --tip: #1b7c83; --tip-bg: #d8f3f1;
+}
+body { margin: 0 auto; max-width: 1100px; padding: 24px 16px 64px; color: var(--ink);
+  background: #fff; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { border-bottom: 2px solid var(--rule); margin-bottom: 16px; }
+h1 { margin: 0 0 8px; font-size: 1.8rem; }
+h2 { margin-top: 2.2rem; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+h3, h4, h5, h6 { margin-top: 1.6rem; }
+.meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; color: var(--muted); }
+.meta dt { font-weight: 600; } .meta dd { margin: 0; }
+nav.toc { background: var(--wash); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 16px; }
+nav.toc h2 { margin: 4px 0; border: 0; font-size: 1rem; }
+nav.toc ul { margin: 0; padding-left: 20px; }
+a { color: var(--note); }
+code { background: var(--wash); padding: 0 4px; border-radius: 4px; font-size: 0.9em; }
+pre { background: var(--wash); padding: 8px 12px; border-radius: 4px; overflow-x: auto; font-size: 0.85em; }
+pre code { padding: 0; }
+blockquote { margin: 16px 0; padding: 2px 16px; border-left: 4px solid var(--rule); background: var(--wash); }
+figure { margin: 16px 0; text-align: center; }
+figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+.table-wrap { overflow-x: auto; margin: 16px 0; }
+table { border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+caption { caption-side: top; text-align: left; color: var(--muted); padding-bottom: 4px; }
+th, td { border: 1px solid var(--rule); padding: 4px 10px; text-align: left; vertical-align: top; }
+th { background: var(--wash); }
+td p, td pre { margin: 0; }
+tr.summary td { border-top: 2px solid var(--muted); background: var(--wash); font-weight: 600; }
+.badge { display: inline-block; min-width: 3.5em; text-align: center; font-weight: 700;
+  border-radius: 4px; padding: 0 6px; }
+.callout { border-left: 4px solid; border-radius: 4px; padding: 4px 16px; margin: 16px 0; }
+.callout-title, .callout summary, .print-title { font-weight: 700; margin: 8px 0; cursor: pointer; }
+.note summary { cursor: pointer; list-style: none; }
+.chip { border: 1px solid; border-radius: 999px; padding: 0 8px; margin-left: 6px; font-size: 0.82em; font-weight: 700; }
+.note-body { margin-top: 6px; padding: 6px 12px; border-left: 3px solid; border-radius: 4px; max-width: 48em; }
+{% for kind in ("pass", "warn", "fail", "not_available", "not_computed", "note", "tip") %}
+.k-{{ kind }} { color: var(--{{ kind }}); background: var(--{{ kind }}-bg); border-color: var(--{{ kind }}); }
+.callout.k-{{ kind }} { color: var(--ink); }
+.note.k-{{ kind }} { color: var(--ink); background: none; }
+.note.k-{{ kind }} .note-body { background: var(--{{ kind }}-bg); border-color: var(--{{ kind }}); }
+{% endfor %}
+.tabs { display: flex; flex-wrap: wrap; margin: 16px 0; }
+.tabs > input { position: absolute; opacity: 0; }
+.tabs > label { padding: 6px 14px; border: 1px solid var(--rule); border-bottom: 0; background: var(--wash); cursor: pointer; }
+.tabs > input:checked + label { background: #fff; font-weight: 600; }
+.tabs > input:focus-visible + label { outline: 2px solid var(--note); }
+.tabs > .tab-panel { order: 1; width: 100%; display: none; border-top: 1px solid var(--rule); }
+.tabs > input:checked + label + .tab-panel { display: block; }
+.print-only { display: none; }
+@media print {
+  body { max-width: none; padding: 0; font-size: 11pt; }
+  nav.toc { break-after: page; }
+  figure, tr, .callout { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tabs > input, .tabs > label, .chip { display: none; }
+  .print-only, .tabs > .tab-panel { display: block; }
+}
+</style>
+</head>
+<body>
+{% macro heading(b) %}<h{{ b.level }}{% if b.anchor %} id="{{ b.anchor }}"{% endif %}>{{ b.text }}</h{{ b.level }}>{% endmacro %}
+
+{% macro badge(verdict) %}<span class="badge k-{{ verdict }}">{{ verdict | verdict_label }}</span>{% endmacro %}
+
+{% macro expandable(cls, summary) %}
+<details class="{{ cls }}"><summary>{{ summary }}</summary>
+{{ caller() }}
+</details>
+{% endmacro %}
+
+{% macro figure(b) %}
+<figure>
+<img src="{{ b.path | png_data_uri }}" alt="{{ b.alt or b.caption or b.path.name }}"{% if b.width_percent %} style="max-width: {{ b.width_percent }}%"{% endif %}>
+{% if b.caption %}<figcaption>{{ b.caption }}</figcaption>{% endif %}
+</figure>
+{% endmacro %}
+
+{% macro note(b) %}
+{% set label %}{{ b.label }}<span class="chip k-{{ b.kind }}">{{ {"note": "ⓘ", "warn": "⚠", "fail": "✕"}[b.kind] }}▾</span>{% endset %}
+{% call expandable("note k-" ~ b.kind, label) %}<div class="note-body">{{ b.text | markup }}</div>{% endcall %}
+{% endmacro %}
+
+{% macro table(b, depth) %}
+<div class="table-wrap"><table>
+{% if b.caption %}<caption>{{ b.caption }}</caption>{% endif %}
+{% if b.columns %}<thead><tr>{% for c in b.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>{% endif %}
+<tbody>
+{% for row in b.rows %}
+<tr{% if loop.index0 in b.summary_rows %} class="summary"{% endif %}>{% for cell in row %}<td>{{ draw([cell], depth) if cell | is_block else cell }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table></div>
+{% endmacro %}
+
+{% macro callout(b) %}
+{% set title %}{{ b.title }}{% if b.kind in VERDICTS %} {{ badge(b.kind) }}{% endif %}{% endset %}
+{% if b.collapsed %}
+{% call expandable("callout k-" ~ b.kind, title) %}{{ b.text | markup }}{% endcall %}
+{% else %}
+<div class="callout k-{{ b.kind }}">
+{% if b.title %}<p class="callout-title">{{ title }}</p>{% endif %}
+{{ b.text | markup }}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro tabs(b, depth) %}
+{% set counter.tabs = counter.tabs + 1 %}
+{% set group = "tabs-" ~ counter.tabs %}
+<div class="tabs">
+{% for label, blocks in b.panels %}
+<input type="radio" name="{{ group }}" id="{{ group }}-{{ loop.index }}"{% if loop.first %} checked{% endif %}>
+<label for="{{ group }}-{{ loop.index }}">{{ label }}</label>
+<div class="tab-panel"><p class="print-only print-title">{{ label }}</p>
+{{ draw(blocks, depth) }}
+</div>
+{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro section(b, depth) %}
+{% set level = [depth + 1, 6] | min %}
+<section id="{{ b.anchor }}">
+<h{{ level }}>{{ b.title }}</h{{ level }}>
+{{ draw(b.blocks, depth + 1) }}
+</section>
+{% endmacro %}
+
+{% macro draw(blocks, depth) %}
+{% for b in blocks %}
+{% set kind = b | block_type %}
+{% if kind == "section" %}{{ section(b, depth) }}
+{% elif kind == "heading" %}{{ heading(b) }}
+{% elif kind == "text" %}{{ b.text | markup }}
+{% elif kind == "code" %}<pre><code>{{ b.text }}</code></pre>
+{% elif kind == "figure" %}{{ figure(b) }}
+{% elif kind == "verdict" %}{{ badge(b.verdict) }}
+{% elif kind == "note" %}{{ note(b) }}
+{% elif kind == "table" %}{{ table(b, depth) }}
+{% elif kind == "callout" %}{{ callout(b) }}
+{% elif kind == "tabs" %}{{ tabs(b, depth) }}
+{% endif %}
+{% endfor %}
+{% endmacro %}
+
+{% macro toc(blocks, depth) %}
+{% set subsections = blocks | sections %}
+{% if subsections and depth > 0 %}
+<ul>
+{% for s in subsections %}
+<li><a href="#{{ s.anchor }}">{{ s.title }}</a>{{ toc(s.blocks, depth - 1) }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}
+
+{% set counter = namespace(tabs=0) %}
+<header>
+<h1>{{ title }}</h1>
+{% if metadata %}
+<dl class="meta">
+{% for key, value in metadata.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>
+{% endfor %}
+</dl>
+{% endif %}
+</header>
+{% if blocks | sections %}
+<nav class="toc"><h2>Table of contents</h2>{{ toc(blocks, toc_depth) }}</nav>
+{% endif %}
+<main>
+{{ draw(blocks, 1) }}
+</main>
+<script>
+window.addEventListener("beforeprint", () => {
+  for (const d of document.querySelectorAll("details:not([open])")) {
+    d.open = true;
+    d.dataset.printOpened = "";
+  }
+});
+window.addEventListener("afterprint", () => {
+  for (const d of document.querySelectorAll("details[data-print-opened]")) {
+    d.open = false;
+    delete d.dataset.printOpened;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "SAVIER: Spatial Annotation, Validation, Image & Expression Review"
+abstract: "Quality-control analytics for 10x Genomics Xenium and Atera spatial transcriptomics runs."
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/altoslabs/savier"
+authors:
+  - given-names: Dongze
+    family-names: He
+    affiliation: Altos Labs
+  - given-names: Malwina
+    family-names: Prater
+    affiliation: Altos Labs
+  - given-names: Yu
+    family-names: Nie
+    affiliation: Altos Labs
+  - given-names: Hanneke
+    family-names: Okkenhaug
+    affiliation: Altos Labs
+  - given-names: Viktor
+    family-names: Petukhov
+    affiliation: Altos Labs
+  - given-names: Judy
+    family-names: Martin
+    affiliation: Altos Labs
+  - given-names: Winnie
+    family-names: Zheng
+    affiliation: Altos Labs
+  - given-names: Felix
+    family-names: Krueger
+    affiliation: Altos Labs
+  - given-names: Stefka
+    family-names: Tyanova
+    affiliation: Altos Labs
+  - given-names: Christel
+    family-names: Krueger
+    affiliation: Altos Labs
+keywords:
+  - xenium
+  - spatial-transcriptomics
+  - quality-control
+  - imaging
+references:
+  - type: software
+    title: SegTraQ
+    authors:
+      - given-names: Daria
+        family-names: Lazic
+      - given-names: Matthias
+        family-names: Meyer-Bender
+      - given-names: Martin
+        family-names: Emons
+    repository-code: "https://github.com/LazDaria/SegTraQ"
+    license: MIT
+    notes: "savier's pct_transcripts_unassigned_to_cell and its per-gene unassigned percent follow SegTraQ's definitions."
+  - type: article
+    title: "Standardized metrics for assessment and reproducibility of imaging-based spatial transcriptomics datasets"
+    authors:
+      - given-names: Jasmine T.
+        family-names: Plummer
+      - given-names: Felipe Segato
+        family-names: Dezem
+      - given-names: David P.
+        family-names: Cook
+      - name: "et al."
+    journal: Nature Biotechnology
+    year: 2026
+    volume: 44
+    issue: 7
+    start: 1213
+    end: 1225
+    doi: "10.1038/s41587-025-02811-9"
+    notes: >-
+      The slide SNR snr_mean, reported as "SpatialQM", is this paper's SNR with a pooled
+      negative-control term. The slide "pooled-mean log ratio" is not this paper's SNR.
+  - type: software
+    title: SpatialQM
+    authors:
+      - name: Center for Spatial OMICs
+    repository-code: "https://github.com/Center-for-Spatial-OMICs/SpatialQM"
+    notes: "The open-source tool of the Plummer et al. paper."
+  - type: conference-paper
+    title: "Diatom autofocusing in brightfield microscopy: a comparative study"
+    authors:
+      - given-names: J. L.
+        family-names: Pech-Pacheco
+      - given-names: G.
+        family-names: Cristóbal
+      - given-names: J.
+        family-names: Chamorro-Martínez
+      - given-names: J.
+        family-names: Fernández-Valdivia
+    collection-title: "Proceedings 15th International Conference on Pattern Recognition (ICPR-2000)"
+    year: 2000
+    volume: 3
+    start: 314
+    end: 317
+    doi: "10.1109/ICPR.2000.903548"
+    notes: "The variance-of-Laplacian focus measure; savier's focus map is a windowed variant (imageqc/focus.py)."
+  - type: article
+    title: "Autofocusing in computer microscopy: Selecting the optimal focus algorithm"
+    authors:
+      - given-names: Yu
+        family-names: Sun
+      - given-names: Stefan
+        family-names: Duthaler
+      - given-names: Bradley J.
+        family-names: Nelson
+    journal: Microscopy Research and Technique
+    year: 2004
+    volume: 65
+    issue: 3
+    start: 139
+    end: 149
+    doi: "10.1002/jemt.20118"
+    notes: "Cited in imageqc/focus.py for smoothing before the Laplacian focus measure."
+  - type: article
+    title: "Analysis of focus measure operators for shape-from-focus"
+    authors:
+      - given-names: Said
+        family-names: Pertuz
+      - given-names: Domenec
+        family-names: Puig
+      - given-names: Miguel Angel
+        family-names: Garcia
+    journal: Pattern Recognition
+    year: 2013
+    volume: 46
+    issue: 5
+    start: 1415
+    end: 1432
+    doi: "10.1016/j.patcog.2012.11.011"
+    notes: "Cited in imageqc/focus.py for smoothing before the Laplacian focus measure."
+  - type: conference-paper
+    title: "Autofocusing algorithm selection in computer microscopy"
+    authors:
+      - given-names: Yu
+        family-names: Sun
+      - given-names: Stefan
+        family-names: Duthaler
+      - given-names: Bradley J.
+        family-names: Nelson
+    collection-title: "2005 IEEE/RSJ International Conference on Intelligent Robots and Systems"
+    year: 2005
+    start: 70
+    end: 76
+    doi: "10.1109/IROS.2005.1545017"
+    notes: "The normalized-variance focus measure (F-11), variance divided by the mean intensity: the CCFS focus map of imageqc/focus.py is a windowed variant. Groen, Young and Ligthart (1985, doi:10.1002/cyto.990060202) divide by the squared mean instead."
+  - type: article
+    title: "A Threshold Selection Method from Gray-Level Histograms"
+    authors:
+      - given-names: Nobuyuki
+        family-names: Otsu
+    journal: "IEEE Transactions on Systems, Man, and Cybernetics"
+    year: 1979
+    volume: 9
+    issue: 1
+    start: 62
+    end: 66
+    doi: "10.1109/TSMC.1979.4310076"
+    notes: "Otsu's threshold: the tissue mask (imageqc/tissue.py) and the per-tile image SNR (imageqc/snr/image.py)."
+  - type: article
+    title: "Notes on Continuous Stochastic Phenomena"
+    authors:
+      - given-names: P. A. P.
+        family-names: Moran
+    journal: Biometrika
+    year: 1950
+    volume: 37
+    issue: "1-2"
+    start: 17
+    end: 23
+    doi: "10.1093/biomet/37.1-2.17"
+    notes: "Moran's I of the negative-probe spatial SNR (imageqc/snr/spatial.py, --snr-with-moran)."
+  - type: book
+    title: "How to Detect and Handle Outliers"
+    authors:
+      - given-names: Boris
+        family-names: Iglewicz
+      - given-names: David C.
+        family-names: Hoaglin
+    publisher:
+      name: "ASQC Quality Press"
+    year: 1993
+    collection-title: "The ASQC Basic References in Quality Control: Statistical Techniques"
+    volume: 16
+    notes: "The modified z-score (x - median) / (1.4826 MAD): the tissue threshold (imageqc/tissue.py) and the cluster outliers (imageqc/outliers.py)."

@@ -1,0 +1,161 @@
+# Molecule QC thresholds — drives PASS/WARN/FAIL verdicts.
+
+moleculeqc:
+  # Codeword category thresholds. Category names are the canonical snake_case
+  # strings Xenium's decoder emits in transcripts.parquet `codeword_category`.
+  # "decoded_gene_combined" is a synthetic computed as custom_gene +
+  # predesigned_gene.
+  codeword_categories:
+    decoded_gene_combined:
+      display_label: "Decoded gene (custom + predesigned)"
+      contributors: ["custom_gene", "predesigned_gene"]
+      pass_min: 95.0 # %: PASS if combined decoded gene fraction >= 95%
+      warn_min: 90.0 # %: WARN if 90% <= fraction < 95%
+      # FAIL if combined fraction < 90%
+
+    unassigned_codeword:
+      display_label: "Unassigned codeword"
+      pass_max: 5.0 # %: PASS if unassigned fraction <= 5%
+      warn_max: 10.0 # %: WARN if 5% < unassigned fraction <= 10%
+      # FAIL if unassigned fraction > 10%
+
+    negative_control_probe:
+      display_label: "Negative control probe"
+      pass_max: 2.0 # %: PASS if neg-ctrl-probe fraction <= 2%
+      warn_max: 5.0 # %: WARN if 2% < fraction <= 5%
+      # FAIL if neg-ctrl-probe fraction > 5%
+
+  # Informational categories — no PASS/WARN/FAIL.
+  codeword_informational:
+    - custom_gene
+    - predesigned_gene
+    - genomic_control_probe
+    - negative_control_codeword
+    - deprecated_codeword
+
+  # Pretty-print labels for display (snake_case → human-readable).
+  category_display_labels:
+    custom_gene: "Custom gene"
+    predesigned_gene: "Predesigned gene"
+    genomic_control_probe: "Genomic control probe"
+    negative_control_probe: "Negative control probe"
+    negative_control_codeword: "Negative control codeword"
+    unassigned_codeword: "Unassigned codeword"
+    deprecated_codeword: "Deprecated codeword"
+
+  # % of panel genes that the negative-control noise filter removes.
+  # Computed as filtered_genes_count / total_genes_count × 100.
+  noise_filter:
+    pct_filtered_pass_max: 50.0 # PASS if <= 50% of panel genes filtered out
+    pct_filtered_warn_max: 80.0 # WARN if 50% < pct <= 80%
+    # FAIL if > 80% of panel genes filter out
+
+  # Molecule yield — sample-level total transcript count.
+  yield:
+    total_molecules_pass_min: 1_000_000 # PASS if total_molecules >= 1M
+    total_molecules_warn_min: 100_000 # WARN if 100k <= total < 1M
+    # FAIL if total_molecules < 100k
+
+  # Per-cell median yield floors. ADVISORY (PASS/WARN only, no FAIL).
+  # warn_min is absent, so sub-floor medians get WARN and never FAIL.
+  per_cell_median:
+    median_molecules_pass_min: 100 # PASS if median molecules/cell >= 100; WARN below
+    median_genes_pass_min: 50 # PASS if median genes/cell >= 50; WARN below
+
+  # Sample-wide QV summary: PASS / WARN / FAIL.
+  qv:
+    pct_above_qv20_pass_min: 75.0 # %: PASS if >= 75%
+    pct_above_qv20_warn_min: 60.0 # %: WARN if 60% <= pct < 75%
+    # FAIL if pct_above_qv20 < 60%
+
+  # Transcripts not assigned to a cell.
+  # cell_id == "UNASSIGNED": transcripts decoding placed but segmentation did
+  # not assign to any cell. Distinct from the "unassigned_codeword" decoding
+  # metric above.
+  # ADVISORY WARN-only: PASS at or below pass_max, WARN above it, never FAIL
+  # (warn_max null).
+  transcript_assignment:
+    pct_unassigned_pass_max: 30.0 # %: PASS if <= 30%; WARN above (advisory, never FAIL)
+    pct_unassigned_warn_max: null # advisory: > pass_max → WARN, never FAIL
+
+  # FoV consistency — within-sample z-score on per-FoV pct_above_qv20,
+  # one-sided (low outliers only), with an n-gate.
+  fov_consistency:
+    n_gate: 100 # FoVs with fewer molecules → status = N/A
+    z_warn: 2.0 # WARN if dev_z < -2.0
+    z_fail: 3.0 # FAIL if dev_z < -3.0
+    # Sample-level rollup over the per-FoV statuses.
+    sample_pct_fail_warn: 2.0 # %: WARN if fov_pct_fail > 2%
+    sample_pct_fail_fail: 5.0 # %: FAIL if fov_pct_fail > 5%
+    sample_pct_warn_warn: 5.0 # %: WARN if fov_pct_warn > 5%
+
+  # Per-FoV molecule-density dropout.
+  # Same one-sided within-sample z-score machinery as fov_consistency, on
+  # per-FoV molecule counts instead of QV.
+  # ADVISORY (PASS/WARN, no FAIL).
+  fov_density:
+    z_warn: 2.0 # per-FoV WARN if molecule dev_z < -2.0
+    z_fail: 3.0 # per-FoV FAIL if molecule dev_z < -3.0
+    sample_pct_dropout_pass_max: 10.0 # PASS if <= 10% of FoVs flagged
+    sample_pct_dropout_warn_max: null # advisory: > pass_max → WARN, never FAIL
+
+  # Cell-level section summary thresholds.
+
+  # Cell yield — total segmented cells (advisory PASS/WARN, no FAIL).
+  cell_yield:
+    warn_below: 50000 # WARN if fewer than 50k cells; PASS at or above
+
+  # Cell size distribution — median cell area, µm² (cells.parquet cell_area).
+  cell_size:
+    median_pass_min: 30.0
+    median_pass_max: 500.0
+    # Outside this band → WARN. No FAIL tier.
+
+  # Nucleus RNA fraction — median per-cell fraction of assigned transcripts
+  # overlapping the nucleus, plus % of cells above 0.6. Advisory band
+  # (PASS/WARN only, no FAIL).
+  nucleus_molecule_fraction:
+    median_pass_min: 0.05
+    median_pass_max: 0.70
+    pct_above_60_pass_max: 50.0 # PASS if <= 50% of cells are above 0.6; WARN above
+
+  # Segmentation quality — nucleus-to-cell area ratio (advisory PASS/WARN, no
+  # FAIL).
+  segmentation:
+    nucleus_to_cell_median_pass_min: 0.10
+    nucleus_to_cell_median_pass_max: 0.60
+    nucleus_to_cell_pct_above_80_pass_max: 10.0
+    # PASS inside the median band and at or below the pct_above_80 cut, else WARN.
+    # No FAIL tier — advisory only.
+
+  # Cells with no in-plane nucleus.
+  # nucleus_count == 0: cells the segmentation found but with no nucleus in
+  # this z-plane. Denominator is cells with total_counts > 0.
+  # One method-agnostic cut is applied. Has a FAIL tier.
+  nucleus_coverage:
+    pct_cells_no_nucleus_pass_max: 10.0 # PASS if <= 10% of cells lack a nucleus
+    pct_cells_no_nucleus_warn_max: 15.0 # WARN if 10% < pct <= 15%, FAIL if > 15%
+
+  # 10x-defined bundle metrics (nuclear_density, segmentation_stain) — read from
+  # the Xenium bundle's metrics_summary.csv (see read_bundle_metrics); N/A when the
+  # CSV is absent or the column is blank. empty_cells comes from cells.parquet.
+
+  # Nuclear transcripts per 100 um² — capture density in nuclei. Higher is
+  # better.
+  nuclear_density:
+    per_100um2_pass_min: 10.0 # PASS if >= 10
+    per_100um2_warn_min: 1.0 # WARN if 1 <= value < 10, FAIL if < 1
+
+  # % cells with zero gene transcripts — derived from cells.parquet
+  # (transcript_counts == 0 over all cells). PASS <= 5, WARN 5 < pct <= 10, FAIL > 10.
+  empty_cells:
+    pct_pass_max: 5.0 # PASS if <= 5% zero-transcript cells
+    pct_warn_max: 10.0 # WARN if 5% < pct <= 10%, FAIL if > 10%
+
+  # Fraction of cells segmented using a stain (vs nucleus expansion). ADVISORY
+  # (WARN only, no FAIL). Gated ONLY when stain segmentation was used
+  # (stain_definition present); a nucleus-expansion run reports stain_frac = 0
+  # and is informational, NOT WARN.
+  segmentation_stain:
+    stain_frac_pass_min: 70.0 # PASS if >= 70% (×100 of the 0-1 fraction)
+    stain_frac_warn_min: null # advisory: below pass_min → WARN, never FAIL

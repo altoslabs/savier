@@ -1,0 +1,137 @@
+imageqc:
+  # Gaussian sigma for Laplacian of Gaussian (LoG) pre-smoothing.
+  # Controls the spatial scale of edges detected; suppresses noise below that scale.
+  lap_sigma: 1.0
+  # Tile pre-filtering thresholds:
+  # 1) TISSUE GATE: Minimum mean DAPI intensity (16-bit, 0-65535) for a tile to
+  #    count as tissue in the 1D blur classification. Tiles below this are left out
+  #    of the 1D GMM fit and of the percentile threshold, and count as blurred in the
+  #    1D classes and in the per-cell is_blurred_roi. Intensity QC and the 2D GMM use
+  #    the coverage gate below.
+  roi_intensity_threshold: 100.0
+  # 2) COVERAGE GATE: Minimum fraction of a tile that must overlap the binary
+  #    tissue mask for the tile to count as tissue in the per-channel intensity
+  #    assessments (DAPI, boundary, intRNA warn percentages) and in the
+  #    graded 2D GMM blur classification (fit_focus_gmm_2d, classify_roi_blur_2d).
+  min_tissue_coverage_for_intensity_qc: 0.2
+  # 3) PERCENTILE THRESHOLD: Percentile of raw focus scores (after excluding
+  #    low-intensity tiles). It is the 1D blur/focus threshold when the 1D GMM
+  #    cannot be fitted (InsufficientDataError: too few tissue tiles), and it sets
+  #    the per-cell is_blurred_roi in every run. The 2D GMM has no percentile
+  #    fallback. A fitted GMM uses its posterior probability (blur_prob_threshold below).
+  roi_focus_score_percentile: 5.0
+  # GMM posterior probability threshold: tile classified as blurred when
+  # P(blur_component) > this value.
+  blur_prob_threshold: 0.5
+  channels:
+    DAPI:
+      # Absolute minimum tile intensity (16-bit) below which a tile is "too dim".
+      # Floors are XOA-version-specific. intensity_critical_v{major} is selected by
+      # the bundle's analysis_sw_version; intensity_critical is the fallback when
+      # the version is unknown.
+      intensity_critical_v3: 50
+      intensity_critical_v4: 50
+      intensity_critical: 500 # fallback when XOA version is unknown
+      # Fraction of tissue tiles below intensity_critical that triggers WARN.
+      # "Tissue tile" here means coverage >= min_tissue_coverage_for_intensity_qc.
+      # WARN-only: there is no intensity_fail tier.
+      intensity_warn: 0.40
+      # Tile blur fraction (2D GMM, tissue-filtered). The 2D GMM is trained on the
+      # tissue tiles of the coverage gate (tissue_coverage >=
+      # min_tissue_coverage_for_intensity_qc; see fit_focus_gmm_2d).
+      # A dim tissue tile is classified by the GMM like any other tile; a tissue
+      # tile without lap_var is blurred.
+      focus_warn: 0.40
+      focus_fail: 0.60
+      # Agreement between focus_score and lap_var across tissue tiles.
+      lap_focus_corr_warn: 0.50
+      lap_focus_corr_fail: 0.25
+    boundary:
+      # Per-XOA-version floors (see DAPI block). intensity_critical is the
+      # unknown-version fallback.
+      intensity_critical_v3: 100
+      intensity_critical_v4: 20
+      intensity_critical: 100 # fallback when XOA version is unknown
+      # WARN-only (no FAIL tier) — see DAPI block.
+      intensity_warn: 0.40
+    intRNA:
+      # Per-XOA-version floors (see DAPI block). intensity_critical is the
+      # unknown-version fallback.
+      intensity_critical_v3: 20
+      intensity_critical_v4: 50
+      intensity_critical: 300 # fallback when XOA version is unknown
+      # WARN-only (no FAIL tier) — see DAPI block.
+      intensity_warn: 0.40
+  slide_level:
+    # usable = tile is not blurred (2D GMM) AND has DAPI intensity >= 50
+    # (DAPI_LOW_INTENSITY_FLOOR in imageqc/geometry.py, not intensity_critical).
+    # usable_tissue_* is computed as "% of the tiles with tissue_coverage >=
+    # min_tissue_coverage_for_intensity_qc that are usable", not "% of all slide tiles".
+    # WARN-only (there is no *_fail key).
+    usable_tissue_warn: 0.60
+    # FAIL when the largest 4-connected zone of bad tiles is more than this fraction of
+    # the tiles with tissue_coverage > 0; PASS otherwise.
+    cluster_zone_fail: 0.15
+  morphology:
+    # Mean tissue coverage is WARN-only (no FAIL).
+    # Coverage is computed from the multi-stain extent mask (all available stains).
+    tissue_coverage_warn: 0.10
+    # Edge-zone and Hole-area are WARN-only (no FAIL).
+    edge_zone_warn: 0.40
+    hole_area_warn: 0.45
+  focus:
+    # Cell-level CCFS nuclear texture threshold: cells with CCFS_DAPI below
+    # this are classified as low nuclear texture quality.  CCFS measures per-cell
+    # nuclear contrast (local_var/local_mean), NOT optical blur — it is distinct
+    # from the tile-level GMM blur metric.
+    ccfs_low_texture_threshold: 0.02
+    # Cell-level only: applies to per-cell CCFS nuclear texture calls
+    # (not tile-level GMM blur fractions).
+    low_texture_cell_warn: 0.10
+    low_texture_cell_fail: 0.25
+    # Median raw DAPI focus score (std²/mean) across tissue tiles.
+    # WARN-only; there is no FAIL tier.
+    focus_median_warn: 100
+    # 2D GMM component separation (Cohen's d between blur and focus populations
+    # in log1p(lap_var) space).
+    gmm_2d_laplacian_component_separation_warn: 1.0
+    gmm_2d_laplacian_component_separation_fail: 0.5
+  snr:
+    # Image SNR dB thresholds.
+    # Three-tier.
+    image_snr_db:
+      warn: 15.0
+      fail: 10.0
+    # Per-tile transcript SNR (target-to-negative ratio and negative fraction).
+    # WARN below ratio_warn, FAIL below ratio_fail.
+    # The roi_tx SNR verdict is computed over all transcript-bearing tiles
+    # (compute_roi_snr), NOT the DAPI tissue mask.
+    roi_tx:
+      ratio_warn: 60.0
+      ratio_fail: 30.0
+      neg_pct_warn: 0.15
+      neg_pct_fail: 0.30
+    # Negative-probe spatial autocorrelation (quadrant spread + Moran's I).
+    neg_spatial:
+      quadrant_spread_warn: 0.5
+      quadrant_spread_fail: 1.0
+      moran_warn: 0.5
+      moran_fail: 1.0
+    # Slide-level pooled-mean log ratio (log ratio of the real vs negative gene means).
+    slide_plummer:
+      pass_min: 0.12
+      fail_below: 0.10
+    # Slide-level SpatialQM — verdict based on pct_genes_above_neg (% of genes
+    # whose mean expression exceeds the mean negative-control level).
+    slide_spatialqm:
+      metric: pct_genes_above_neg
+      warn: 45
+      fail: 35
+  # Cell-level thresholds for the cell quality scores summary. A row that reads a
+  # key below is PASS or WARN: WARN when the % of flagged cells exceeds the cutoff.
+  cell_level:
+    # Single uniform cutoff applies to DAPI / Boundary / IntRNA.
+    pct_cells_below_intensity_warn: 10.0
+    pct_cells_in_optically_dense_regions_warn: 30.0
+    # % cells inheriting the tile-level blurry (GMM) label.
+    pct_blurred_gmm_2d_roi_warn: 20.0

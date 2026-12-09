@@ -1,0 +1,77 @@
+---
+# Publish to PyPI on a version tag, or to TestPyPI on a manual run.
+# Both use PyPI trusted publishing (OIDC): no API token is stored.
+# The upload jobs run only in the altoslabs org; in any other copy they are
+# skipped and CI still runs.
+name: Publish
+
+"on":
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  check-version:
+    name: Tag, package and citation versions agree
+    needs: ci
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Compare versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          wheel="$(basename dist/*.whl | cut -d- -f2)"
+          citation="$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' CITATION.cff)"
+          echo "tag=$tag wheel=$wheel citation=$citation"
+          [ "$tag" = "$wheel" ] && [ "$tag" = "$citation" ]
+
+  pypi:
+    name: Upload to PyPI
+    needs: check-version
+    if: github.repository_owner == 'altoslabs'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/savier
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  testpypi:
+    name: Upload to TestPyPI
+    needs: ci
+    if: github.repository_owner == 'altoslabs' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/savier
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true

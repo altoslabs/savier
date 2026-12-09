@@ -1,0 +1,4 @@
+graft tests
+graft typings
+global-exclude __pycache__ *.py[cod]
+include CHANGELOG.md CITATION.cff CONTRIBUTING.md SECURITY.md

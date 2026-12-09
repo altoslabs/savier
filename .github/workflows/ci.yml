@@ -1,0 +1,173 @@
+---
+# CI for the savier package.
+name: CI
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+  # A weekly run, also when nothing is pushed.
+  schedule:
+    - cron: "23 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install -c .github/ci-constraints.txt -e '.[dev,all]'
+      - run: ruff check src tests typings
+      - run: ruff format --check src tests typings
+
+  test:
+    name: Type-check and tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      # The tests run with the newest numpy that the constraints allow; the dev extra
+      # (the checkers and stubs) is installed after them.
+      - name: Install with all extras and pytest
+        run: pip install -c .github/ci-constraints.txt -e '.[all]' pytest
+      - name: Run tests
+        run: pytest -m "not gpu" --tb=short
+      - name: Install the type checker and the stubs (this can change the numpy version)
+        run: pip install -c .github/ci-constraints.txt -e '.[dev,all]'
+      - name: Fail if the pandas stubs are for another pandas (major.minor)
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+
+          pandas, stubs = version("pandas"), version("pandas-stubs")
+          if pandas.split(".")[:2] != stubs.split(".")[:2]:
+              raise SystemExit(f"pandas {pandas} is type-checked with pandas-stubs {stubs}")
+          print(f"pandas {pandas}, pandas-stubs {stubs}")
+          PY
+      - name: Type-check, with the numpy version that the stubs allow
+        run: mypy src/savier tests
+
+  lowest:
+    name: Lowest direct dependency versions (py3.11)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the lowest versions that pyproject.toml allows
+        run: |
+          pip install -c .github/ci-constraints.txt uv
+          uv pip install --system --resolution lowest-direct -c .github/ci-constraints.txt -e '.[all]' pytest pytest-xdist
+      - name: Run tests
+        run: pytest -m "not gpu" --tb=short
+      - name: Type-check, with the numpy version that the stubs allow
+        run: |
+          uv pip install --system -c .github/ci-constraints.txt mypy pandas-stubs scipy-stubs types-PyYAML types-seaborn
+          mypy src/savier tests
+
+  import-cost:
+    name: Import stays cheap without extras
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install core only (no extras)
+        # The package and the CLI must import, and `savier --help` must run, with
+        # none of the scientific stack present.
+        run: pip install -e .
+      - name: Import the package and show the CLI help
+        run: |
+          python -c "import savier; print(savier.__version__)"
+          savier --help
+      - name: Fail if a heavy dependency was imported eagerly
+        run: |
+          python - <<'PY'
+          import sys
+          import savier  # noqa: F401
+          import savier.cli  # noqa: F401
+
+          heavy = [
+              m
+              for m in ("scanpy", "skimage", "sklearn", "seaborn", "tifffile", "zarr", "scipy")
+              if m in sys.modules
+          ]
+          if heavy:
+              raise SystemExit(f"eagerly imported heavy modules: {heavy}")
+          print("import savier and savier.cli are clean")
+          PY
+
+  build:
+    name: Build and verify the wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install -c .github/ci-constraints.txt build
+      - run: python -m build
+      - name: Verify package data is present in the wheel
+        run: |
+          python - <<'PY'
+          import glob
+          import zipfile
+
+          wheel = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          required = [
+              "savier/py.typed",
+              "savier/data/imageqc_thresholds.yaml",
+              "savier/data/moleculeqc_thresholds.yaml",
+              "savier/report/template.html.j2",
+          ]
+          missing = [r for r in required if r not in names]
+          if missing:
+              raise SystemExit(f"wheel {wheel} is missing: {missing}")
+          print(f"{wheel} contains all required package data")
+          PY
+      - name: Install the built wheel in a clean env and smoke-test the CLI
+        run: |
+          python -m venv /tmp/wheeltest
+          /tmp/wheeltest/bin/pip install "$(ls dist/*.whl)[all]"
+          /tmp/wheeltest/bin/savier --help > /dev/null
+          /tmp/wheeltest/bin/savier imageqc evaluate --help > /dev/null
+          /tmp/wheeltest/bin/savier moleculeqc evaluate --help > /dev/null
+          /tmp/wheeltest/bin/savier run --help > /dev/null
+          /tmp/wheeltest/bin/python -m savier --help > /dev/null
+          /tmp/wheeltest/bin/python -c "import savier; print(savier.__version__)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
