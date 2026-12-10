@@ -6,11 +6,11 @@ pytest-xdist==3.8.0
 ruff==0.17.6
 types-PyYAML==6.0.12.20261122
 types-seaborn==0.13.2.20261122
-uv==0.13.10
+uv==0.13.12
 # The pandas stubs, per Python version: py3.11 resolves pandas 2.3, py3.12 and later resolve
 # pandas 3.1. The test jobs fail if the stubs and pandas differ in major.minor.
 pandas-stubs==2.3.3.260113; python_version < "3.12"
-pandas-stubs==3.1.0.261029; python_version >= "3.12"
+pandas-stubs==3.1.2.261202; python_version >= "3.12"
 # The numpy-coupled stubs, per Python version. Each numpy-typing-compat release allows one
 # numpy minor version (the .2.4 and .2.5 suffixes), so a job that installs these stubs
 # type-checks with that numpy. The test jobs run the tests before they install the stubs.
